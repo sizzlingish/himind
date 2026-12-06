@@ -10,6 +10,7 @@ import consultationRoutes from "./routes/consultationRoutes.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import testRoutes from "./routes/testRoutes.js";
 import serviceRoutes from "./routes/serviceRoutes.js";
+import chatbotRoutes from "./routes/chatbotRoutes.js";
 
 dotenv.config();
 
@@ -72,6 +73,7 @@ app.use("/api/consultations", consultationRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/tests", testRoutes);
 app.use("/api/services", serviceRoutes);
+app.use("/api/chatbot", chatbotRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
