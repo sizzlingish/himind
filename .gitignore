@@ -6,3 +6,18 @@ backend/.env
 
 frontend/.env
 
+# Chatbot feature
+chatbot/node_modules/
+chatbot/.env
+
+# Root-level env file (holds GEMINI_API_KEY etc.). Never commit it; copy .env.example instead.
+.env
+.env.*
+!.env.example
+
+# Python (Member 3: embeddings / vector store)
+__pycache__/
+*.pyc
+.venv/
+chatbot/knowledge-base/embeddings/*.faiss
+chatbot/knowledge-base/embeddings/chroma/
