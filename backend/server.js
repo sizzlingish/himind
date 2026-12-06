@@ -5,113 +5,114 @@ import dotenv from "dotenv";
 import morgan from "morgan";
 import helmet from "helmet";
 
-/* ROUTES */
 import authRoutes from "./routes/authRoutes.js";
 import consultationRoutes from "./routes/consultationRoutes.js";
 import sessionRoutes from "./routes/sessionRoutes.js";
 import testRoutes from "./routes/testRoutes.js";
-import serviceRoutes from "./routes/serviceRoutes.js"; // ✅ added
+import serviceRoutes from "./routes/serviceRoutes.js";
 
-/* CONFIG */
 dotenv.config();
 
 const app = express();
 
-/* =========================
-   SECURITY + MIDDLEWARE
-========================= */
-
 app.use(helmet());
 app.use(morgan("dev"));
 
+const allowedOrigins = [
+  "http://localhost:5173",
+  process.env.FRONTEND_URL
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
-    credentials: true,
+    origin: allowedOrigins,
+    credentials: true
   })
 );
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-/* =========================
-   BASE PREFIX
-========================= */
+// MongoDB connection
+const connectDB = async () => {
+  if (mongoose.connection.readyState === 1) {
+    return;
+  }
 
-const API_PREFIX = "/api";
+  if (!process.env.MONGO_URI) {
+    throw new Error("MONGO_URI is missing");
+  }
 
-app.get("/", (req, res) => {
-  res.send("HiMind Backend Running 🚀");
+  await mongoose.connect(process.env.MONGO_URI);
+  console.log("MongoDB Connected");
+};
+
+// Connect to database before handling API requests
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error("Database connection failed:", error.message);
+    res.status(503).json({
+      success: false,
+      message: "Database connection unavailable"
+    });
+  }
 });
 
-/* =========================
-   ROUTES
-========================= */
+// Base route
+app.get("/", (req, res) => {
+  res.send("HiMind Backend Running");
+});
 
-app.use(`${API_PREFIX}/auth`, authRoutes);
-app.use(`${API_PREFIX}/consultations`, consultationRoutes);
-app.use(`${API_PREFIX}/sessions`, sessionRoutes);
-app.use(`${API_PREFIX}/tests`, testRoutes);
-app.use(`${API_PREFIX}/services`, serviceRoutes); // ✅ FIXED STEP 3
+// API routes
+app.use("/api/auth", authRoutes);
+app.use("/api/consultations", consultationRoutes);
+app.use("/api/sessions", sessionRoutes);
+app.use("/api/tests", testRoutes);
+app.use("/api/services", serviceRoutes);
 
-/* =========================
-   HEALTH CHECK
-========================= */
-
-app.get(`${API_PREFIX}/health`, (req, res) => {
+// Health check
+app.get("/api/health", (req, res) => {
   res.json({
     success: true,
-    message: "Backend is healthy ✅",
-    time: new Date(),
+    message: "Backend is healthy",
+    time: new Date()
   });
 });
 
-/* =========================
-   404 HANDLER
-========================= */
-
+// 404 handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: "Route not found ❌",
+    message: "Route not found"
   });
 });
 
-/* =========================
-   ERROR HANDLER
-========================= */
-
+// Error handler
 app.use((err, req, res, next) => {
-  console.error("🔥 Server Error:", err);
+  console.error("Server Error:", err);
 
   res.status(500).json({
     success: false,
-    message: "Internal Server Error",
+    message: "Internal Server Error"
   });
 });
 
-/* =========================
-   DB CONNECTION
-========================= */
+// Local development
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 5000;
 
-const connectDB = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log("MongoDB Connected ✅");
-  } catch (err) {
-    console.error("MongoDB Connection Error ❌", err.message);
-    process.exit(1);
-  }
-};
+  connectDB()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error("MongoDB Connection Error:", error.message);
+    });
+}
 
-/* =========================
-   START SERVER
-========================= */
-
-const PORT = process.env.PORT || 5000;
-
-connectDB().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT} 🚀`);
-  });
-});
+export default app;
