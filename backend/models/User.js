@@ -20,6 +20,16 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+
+    chatbotConsent: {
+      trackConcerns: {
+        type: Boolean,
+        default: false,
+      },
+      updatedAt: {
+        type: Date,
+      },
+    },
   },
 
   {

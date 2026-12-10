@@ -1,56 +1,103 @@
-// Repeated concern detection. Only runs when the user has given consent.
-// `history` holds previous detection results (topics + triggers), not raw message text.
+import { REPEATED_WINDOW_DAYS, REPEATED_MIN_OCCURRENCES } from '../shared/constants/detection.constants.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+function computeTrend(recentCount, olderCount) {
+  if (olderCount === 0 && recentCount > 0) return 'new';
+  if (recentCount > olderCount) return 'increasing';
+  if (recentCount < olderCount) return 'decreasing';
+  return 'stable';
+}
 
-function withinWindow(entry, windowDays, now) {
-  if (!entry.timestamp) return true;
-  const t = new Date(entry.timestamp).getTime();
-  if (Number.isNaN(t)) return true;
-  return now - t <= windowDays * DAY_MS;
+function summarizeSeries(items, { minOccurrences, windowDays, midpoint }) {
+  const counts = new Map();
+  const recentCounts = new Map();
+  const olderCounts = new Map();
+
+  for (const { key, timestamp } of items) {
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (timestamp >= midpoint) {
+      recentCounts.set(key, (recentCounts.get(key) ?? 0) + 1);
+    } else {
+      olderCounts.set(key, (olderCounts.get(key) ?? 0) + 1);
+    }
+  }
+
+  return [...counts.entries()]
+    .filter(([, count]) => count >= minOccurrences)
+    .sort((a, b) => b[1] - a[1])
+    .map(([key, count]) => ({
+      key,
+      count,
+      windowDays,
+      trend: computeTrend(recentCounts.get(key) ?? 0, olderCounts.get(key) ?? 0),
+    }));
 }
 
 /**
- * @param {object} args
- * @param {boolean} args.consent
- * @param {Array<{topics: string[], triggers: string[], timestamp?: any}>} args.history previous messages' detections
- * @param {{topics: string[], triggers: string[]}} args.current detection for the current message
- * @param {number} [args.minOccurrences] count (including current message) needed to call a concern "repeated"
- * @param {number} [args.windowDays]
+ * Pure function: tracks recurring topics AND emotional concerns across consented history.
+ * - `consent` must be explicitly `true` or nothing is analysed (`enabled: false`).
+ * - Never makes clinical assumptions based on recurring patterns.
  */
 export function detectRepeatedConcerns({
-  consent,
+  currentTopics = [],
+  currentEmotions = [],
   history = [],
-  current,
-  minOccurrences = 3,
-  windowDays = 30,
-  now = Date.now(),
-}) {
-  if (!consent) return { enabled: false, repeated: [] };
-
-  const counts = new Map(); // key -> { type, name, count }
-  const bump = (type, name) => {
-    if (!name || name === "other") return;
-    const key = `${type}:${name.toLowerCase()}`;
-    const row = counts.get(key) || { type, name: name.toLowerCase(), count: 0 };
-    row.count += 1;
-    counts.set(key, row);
-  };
-
-  const entries = [
-    ...history.filter((h) => withinWindow(h, windowDays, now)),
-    { topics: current.topics, triggers: current.triggers },
-  ];
-
-  for (const entry of entries) {
-    // one count per message per concern, even if listed twice
-    for (const t of new Set(entry.topics || [])) bump("topic", t);
-    for (const t of new Set((entry.triggers || []).map((x) => x.toLowerCase()))) bump("trigger", t);
+  consent = false,
+  windowDays = REPEATED_WINDOW_DAYS,
+  minOccurrences = REPEATED_MIN_OCCURRENCES,
+  now = new Date(),
+} = {}) {
+  const note = 'Non-clinical pattern summary across consented messages.';
+  if (!consent) {
+    return { enabled: false, hasRecurring: false, note, concerns: [], emotionConcerns: [] };
   }
 
-  const repeated = [...counts.values()]
-    .filter((r) => r.count >= minOccurrences)
-    .sort((a, b) => b.count - a.count);
+  const nowMs = new Date(now).getTime();
+  const cutoff = nowMs - windowDays * 86_400_000;
+  const midpoint = nowMs - (windowDays / 2) * 86_400_000;
 
-  return { enabled: true, repeated };
+  const topicEntries = [];
+  const emotionEntries = [];
+
+  for (const entry of history) {
+    const ts = new Date(entry.createdAt).getTime();
+    if (Number.isNaN(ts) || ts < cutoff) continue;
+
+    for (const topic of new Set(entry.topics ?? [])) {
+      if (topic && topic !== 'other' && topic !== 'unknown') {
+        topicEntries.push({ key: topic, timestamp: ts });
+      }
+    }
+    for (const emotion of new Set(entry.emotions ?? [])) {
+      if (emotion && emotion !== 'neutral' && emotion !== 'unknown') {
+        emotionEntries.push({ key: emotion, timestamp: ts });
+      }
+    }
+  }
+
+  for (const topic of new Set(currentTopics)) {
+    if (topic && topic !== 'other' && topic !== 'unknown') {
+      topicEntries.push({ key: topic, timestamp: nowMs });
+    }
+  }
+  for (const emotion of new Set(currentEmotions)) {
+    if (emotion && emotion !== 'neutral' && emotion !== 'unknown') {
+      emotionEntries.push({ key: emotion, timestamp: nowMs });
+    }
+  }
+
+  const concerns = summarizeSeries(topicEntries, { minOccurrences, windowDays, midpoint }).map(
+    ({ key, count, windowDays: wd, trend }) => ({ topic: key, count, windowDays: wd, trend })
+  );
+
+  const emotionConcerns = summarizeSeries(emotionEntries, { minOccurrences, windowDays, midpoint }).map(
+    ({ key, count, windowDays: wd, trend }) => ({ emotion: key, count, windowDays: wd, trend })
+  );
+
+  return {
+    enabled: true,
+    hasRecurring: concerns.length > 0 || emotionConcerns.length > 0,
+    note,
+    concerns,
+    emotionConcerns,
+  };
 }

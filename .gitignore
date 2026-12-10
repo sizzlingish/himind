@@ -1,23 +1,58 @@
+# Dependencies
+node_modules/
 frontend/node_modules/
-frontend/dist/
-
 backend/node_modules/
-backend/.env
-
-frontend/.env
-
-# Chatbot feature
 chatbot/node_modules/
+
+# Build outputs
+frontend/dist/
+frontend/dist-ssr/
+
+# Environment variables (never commit secrets)
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
 chatbot/.env
 
-# Root-level env file (holds GEMINI_API_KEY etc.). Never commit it; copy .env.example instead.
-.env
-.env.*
-!.env.example
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
 
-# Python (Member 3: embeddings / vector store)
-__pycache__/
-*.pyc
+# Python environments
 .venv/
-chatbot/knowledge-base/embeddings/*.faiss
-chatbot/knowledge-base/embeddings/chroma/
+venv/
+__pycache__/
+*.py[cod]
+
+# Python cache and testing
+.pytest_cache/
+.mypy_cache/
+.coverage
+
+# IDE files
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.bak
+
+# Python environments
+**/.venv/
+**/venv/
+**/__pycache__/
+*.py[cod]
+
+# Python cache
+.pytest_cache/
+.mypy_cache/
+
+# Node dependencies
+**/node_modules/
+
+# Build files
+**/dist/
+**/build/

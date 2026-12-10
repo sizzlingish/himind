@@ -1,35 +1,78 @@
-// Language-based stress estimation (low / moderate / high). Rule-based fallback.
-// This estimates stress expressed in the text only. It is not a clinical measure.
+import { STRESS_LEVELS } from '../shared/constants/detection.constants.js';
+import {
+  normalizeText,
+  extractMatchedPhrases,
+  isNegatedMatch,
+  detectTextContextFlags,
+  intensityBoost,
+} from '../shared/utils/text.js';
 
-const STRESS_WORDS = [
-  "stressed", "stress", "pressure", "overwhelmed", "exhausted", "burnout", "burnt out", "deadline",
-  "can't cope", "cannot cope", "too much", "breaking down", "falling apart", "panic", "anxious",
-  "can't breathe", "can't sleep", "no time", "drowning", "swamped", "behind on",
+export const stressInstructions = `"stress": {
+  "level": one of ${JSON.stringify(STRESS_LEVELS)},
+  "score": 0-100 (language-based estimation ONLY, NOT clinical measurement),
+  "confidence": 0-1 (certainty of the estimate, separate from score!),
+  "status": "detected" | "ambiguous" | "unknown" | "insufficient_evidence",
+  "indicators": [short exact phrases showing pressure, urgency, overwhelm, repeated worry, or difficulty coping],
+  "isClinicalMeasurement": false
+}.
+Rules:
+- Consider context, urgency ("tomorrow", "deadline"), overwhelm ("cannot handle"), repeated worry ("keep thinking"), and difficulty coping.
+- Return "unknown" with status "insufficient_evidence" if the message has no stress-related signal.`;
+
+const HIGH_DISTRESS_CUES = [
+  "can't handle", 'cannot handle', "can't cope", 'cannot cope', 'breaking down',
+  'falling apart', 'unbearable', 'all this pressure', 'too much pressure', 'burnout',
+  'overwhelm*', 'drowning',
 ];
-const RELIEF_WORDS = ["fine", "okay", "calm", "relaxed", "peaceful", "better", "manageable", "under control"];
 
-function count(text, words) {
-  return words.filter((w) => text.includes(w)).length;
-}
+const MODERATE_STRESS_CUES = [
+  'stress*', 'pressure', 'deadline*', 'exam*', 'tomorrow', 'panic*', 'anxious',
+  'worried', 'keep thinking', "haven't slept", "can't sleep", 'exhausted', 'drained',
+  'tense', 'swamped', 'failing',
+];
 
-/**
- * @param {string} message
- * @param {{ emotion?: {primary:string, intensity:string}, topics?: string[] }} [context]
- */
-export function ruleBasedStress(message, context = {}) {
-  const text = message.toLowerCase();
-  let score = count(text, STRESS_WORDS) - count(text, RELIEF_WORDS);
+export function stressFallback(rawText) {
+  const text = normalizeText(rawText);
+  const flags = detectTextContextFlags(rawText);
 
-  const { emotion, topics = [] } = context;
-  if (emotion && ["fear", "anger", "sadness"].includes(emotion.primary)) {
-    if (emotion.intensity === "high") score += 2;
-    else if (emotion.intensity === "moderate") score += 1;
+  if (flags.hasPastCue && !/\b(now|today|still|tomorrow|right now)\b/i.test(text)) {
+    return {
+      level: 'low',
+      score: 12,
+      confidence: 0.65,
+      status: 'detected',
+      indicators: [],
+      isClinicalMeasurement: false,
+    };
   }
-  if (topics.includes("academic_stress") || topics.includes("anxiety")) score += 1;
 
-  let level = "low";
-  if (score >= 4) level = "high";
-  else if (score >= 2) level = "moderate";
+  const highHits = extractMatchedPhrases(text, HIGH_DISTRESS_CUES).filter((p) => !isNegatedMatch(text, p));
+  const modHits = extractMatchedPhrases(text, MODERATE_STRESS_CUES).filter((p) => !isNegatedMatch(text, p));
+  const indicators = [...new Set([...highHits, ...modHits])].slice(0, 6);
 
-  return { level, confidence: 0.5 };
+  if (indicators.length === 0) {
+    const isNeutralOrShort = text.split(' ').length <= 4;
+    return {
+      level: isNeutralOrShort ? 'unknown' : 'low',
+      score: isNeutralOrShort ? 0 : 15,
+      confidence: isNeutralOrShort ? 0.4 : 0.55,
+      status: isNeutralOrShort ? 'insufficient_evidence' : 'detected',
+      indicators: [],
+      isClinicalMeasurement: false,
+    };
+  }
+
+  const boost = intensityBoost(rawText);
+  const rawScore = Math.min(98, Math.max(15, highHits.length * 36 + modHits.length * 20 + boost * 10));
+  const level = rawScore >= 67 ? 'high' : rawScore >= 34 ? 'moderate' : 'low';
+  const confidence = indicators.length >= 2 ? 0.78 : 0.64;
+
+  return {
+    level,
+    score: rawScore,
+    confidence,
+    status: 'detected',
+    indicators,
+    isClinicalMeasurement: false,
+  };
 }
