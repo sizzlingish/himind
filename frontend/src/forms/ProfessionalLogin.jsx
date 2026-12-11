@@ -1,3 +1,4 @@
+import { API_BASE } from "../services/api";
 import React, { useState, useContext, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
@@ -84,8 +85,8 @@ if (!isLogin) {
     setLoading(true);
 
     const url = isLogin
-      ? "http://localhost:5000/api/auth/login"
-      : "http://localhost:5000/api/auth/register";
+      ? `${API_BASE}/api/auth/login`
+      : `${API_BASE}/api/auth/register`;
 
     const payload = {
       ...formData,

@@ -1,3 +1,4 @@
+import { API_BASE } from "../services/api";
 import React, {
   useState,
   useContext,
@@ -98,7 +99,7 @@ if (Number(form.age) < 12) {
       };
 
       const response = await fetch(
-        "http://localhost:5000/api/sessions",
+        `${API_BASE}/api/sessions`,
         {
           method: "POST",
 

@@ -1,3 +1,4 @@
+import { API_BASE } from "../services/api";
 // BookConsultation.jsx
 
 import React, {
@@ -132,7 +133,7 @@ if (ageNum < 12 || ageNum > 100) {
       /* SAVE TO BACKEND */
 
       const response = await fetch(
-        "http://localhost:5000/api/consultations",
+        `${API_BASE}/api/consultations`,
         {
           method: "POST",
 

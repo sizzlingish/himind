@@ -1,3 +1,4 @@
+import { API_BASE } from "../services/api";
 // Professionals.jsx
 // Professionals.jsx
 
@@ -52,7 +53,7 @@ const Professionals = () => {
       try {
         setLoading(true);
 
-        const res = await fetch("http://localhost:5000/api/services");
+        const res = await fetch(`${API_BASE}/api/services`);
         const data = await res.json();
 
         if (!res.ok) {

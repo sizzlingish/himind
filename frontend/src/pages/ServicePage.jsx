@@ -1,3 +1,4 @@
+import { API_BASE } from "../services/api";
 import React, {
   useContext,
   useEffect,
@@ -57,7 +58,7 @@ const ServicePage = () => {
   useEffect(() => {
     const fetchServices = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/services");
+        const res = await fetch(`${API_BASE}/api/services`);
         const data = await res.json();
 
         if (data.success) {
@@ -132,7 +133,7 @@ const ServicePage = () => {
     }
 
     try {
-      const res = await fetch("http://localhost:5000/api/services", {
+      const res = await fetch(`${API_BASE}/api/services`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -168,7 +169,7 @@ const ServicePage = () => {
 
   const deleteService = async (id) => {
     try {
-      await fetch(`http://localhost:5000/api/services/${id}`, {
+      await fetch(`${API_BASE}/api/services/${id}`, {
         method: "DELETE",
       });
 

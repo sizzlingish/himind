@@ -1,3 +1,4 @@
+import { API_BASE } from "../services/api";
 import React, {
   useState,
   useContext,
@@ -82,7 +83,7 @@ const TestQuiz = () => {
 
       // OPTIONAL BACKEND SAVE
       await fetch(
-        "http://localhost:5000/api/tests/save",
+        `${API_BASE}/api/tests/save`,
         {
           method: "POST",
 

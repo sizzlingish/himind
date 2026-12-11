@@ -30,9 +30,20 @@ const app = express();
 app.use(helmet());
 app.use(morgan("dev"));
 
+// Allowed frontend origins. In production set CLIENT_URL to your deployed
+// frontend URL (comma-separate several, e.g. "https://himind.vercel.app,https://www.himind.app").
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  ...(process.env.CLIENT_URL || "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean),
+];
+
 app.use(
   cors({
-    origin: ["http://localhost:5173", "http://localhost:5174"],
+    origin: allowedOrigins,
     credentials: true,
   })
 );

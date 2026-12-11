@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { AuthContext } from "../context/AuthContext";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import { API_BASE } from "../services/api";
 const SESSION_STORAGE_KEY = "himind_chatbot_session_id";
 const CONSENT_STORAGE_KEY = "himind_chatbot_consent";
 

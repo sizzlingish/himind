@@ -5,6 +5,7 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
+    "postinstall": "npm install --prefix ../chatbot --omit=dev --no-audit --no-fund",
     "test": "node --test tests/chatbotRoutes.test.js",
     "start": "node server.js"
   },
@@ -19,5 +20,8 @@
     "mongodb": "^7.2.0",
     "mongoose": "^9.6.2",
     "morgan": "^1.10.1"
+  },
+  "engines": {
+    "node": ">=20.19"
   }
 }
