@@ -214,3 +214,32 @@ test('labeled evaluation: precision, recall, and F1 on challenging English bench
   assert.equal(f1, 1);
   assert.ok(sentimentAcc >= 0.8);
 });
+
+test('browser-computed emotion is used when valid and labelled as the browser model', async () => {
+  const clientEmotion = {
+    primary: 'anxiety',
+    secondary: [],
+    mixed: false,
+    status: 'detected',
+    confidence: 0.81,
+    evidence: [],
+    emotions: [
+      { emotion: 'anxiety', intensityScore: 81, intensityLevel: 'strong', confidence: 0.81, evidence: [], sourceType: 'current' },
+    ],
+  };
+  const result = await runDetection({ message: 'I have exams tomorrow', clientEmotion });
+  assert.equal(result.emotion.primary, 'anxiety');
+  assert.equal(result.meta.emotionModel, 'himind-emotion-roberta (browser)');
+});
+
+test('invalid browser emotion is ignored and rules fallback is used', async () => {
+  const result = await runDetection({ message: 'I am so happy today', clientEmotion: { primary: 'not-an-emotion' } });
+  assert.equal(result.meta.emotionModel, 'emotionFallback (rules)');
+});
+
+test('browser emotion never overrides crisis detection', async () => {
+  const clientEmotion = { primary: 'happiness', secondary: [], mixed: false, status: 'detected', confidence: 0.9, evidence: [],
+    emotions: [{ emotion: 'happiness', intensityScore: 90, intensityLevel: 'strong', confidence: 0.9, evidence: [], sourceType: 'current' }] };
+  const result = await runDetection({ message: 'I want to kill myself tonight', clientEmotion });
+  assert.equal(result.crisis.flagged, true);
+});

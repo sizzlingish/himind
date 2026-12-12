@@ -308,4 +308,7 @@ export const DetectionInputSchema = z.object({
       trackConcerns: z.boolean().default(false),
     })
     .default({ trackConcerns: false }),
+  // Optional emotion result computed by the HiMind model running in the user's browser.
+  // Untrusted: validated against EmotionSchema in detection.service.js, never used for crisis checks.
+  clientEmotion: z.unknown().optional(),
 });

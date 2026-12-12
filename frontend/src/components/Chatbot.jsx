@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { AuthContext } from "../context/AuthContext";
 
 import { API_BASE } from "../services/api";
+import { preloadEmotionModel, predictEmotionInBrowser } from "../services/emotionModel";
 const SESSION_STORAGE_KEY = "himind_chatbot_session_id";
 const CONSENT_STORAGE_KEY = "himind_chatbot_consent";
 
@@ -47,6 +48,11 @@ const Chatbot = () => {
   });
   const [sessionId] = useState(getOrCreateSessionId);
   const messagesEndRef = useRef(null);
+
+  /* Start downloading the browser emotion model only once the chat is opened */
+  useEffect(() => {
+    if (open) preloadEmotionModel();
+  }, [open]);
 
   /* Auto scroll */
   useEffect(() => {
@@ -138,6 +144,8 @@ const Chatbot = () => {
     setLoading(true);
 
     try {
+      // Emotion from the HiMind model running in this browser (null if still loading/unavailable).
+      const clientEmotion = await predictEmotionInBrowser(text);
       const response = await fetch(`${API_BASE}/api/chatbot/detect`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -147,6 +155,7 @@ const Chatbot = () => {
           consent: { trackConcerns },
           userEmail: user?.email,
           sessionId,
+          ...(clientEmotion ? { clientEmotion } : {}),
         }),
       });
 

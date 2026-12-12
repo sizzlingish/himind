@@ -41,7 +41,7 @@ async function resolveConsent({ userEmail, explicitConsent }) {
  */
 router.post("/detect", async (req, res) => {
   try {
-    const { message, recentMessages, history, consent, userEmail, sessionId } = req.body ?? {};
+    const { message, recentMessages, history, consent, userEmail, sessionId, clientEmotion } = req.body ?? {};
     const ownerKey = buildOwnerKey({ userEmail, sessionId });
     const trackConcerns = await resolveConsent({ userEmail, explicitConsent: consent });
 
@@ -65,6 +65,7 @@ router.post("/detect", async (req, res) => {
       recentMessages: Array.isArray(recentMessages) ? recentMessages : [],
       history: resolvedHistory,
       consent: { trackConcerns },
+      clientEmotion,
     });
 
     if (trackConcerns && ownerKey && isDbConnected()) {

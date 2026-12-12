@@ -46,3 +46,13 @@ Open `colab/himind_emotion_colab.ipynb` in Google Colab and run all cells. It st
 3. Advanced settings > Python 3.11. Deploy. The first start downloads the model and takes a few minutes.
 
 Free apps sleep after ~12 hours without visitors; a visitor clicks "Wake up". Run locally with `pip install -r streamlit-demo/requirements.txt && streamlit run streamlit-demo/app.py`.
+
+## Permanent, free, no card: run the model in the browser
+
+The website runs the trained emotion model inside the visitor's browser (transformers.js + ONNX). No emotion server is needed; the chatbot sends the result to the backend with the message.
+
+1. In Google Colab, open `ml-training/export_onnx_colab.ipynb` and run all cells. It converts the model (~125 MB quantized), checks it against the original, and uploads it to your Hugging Face account as `<username>/himind-emotion-roberta-onnx`. It needs a Hugging Face *write* token.
+2. In Vercel, set `VITE_EMOTION_MODEL_ID` to that model id (default: `Alina07Amir/himind-emotion-roberta-onnx`) and redeploy the frontend.
+3. Open the chatbot on your site. The model downloads once when the chat is first opened (browser caches it). Messages sent before it finishes use the backend's rule-based fallback; the chat shows `Emotion Model: himind-emotion-roberta (browser)` once it is active.
+
+The backend validates the browser result and never uses it for crisis detection (crisis checks always run in backend code).

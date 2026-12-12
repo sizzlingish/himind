@@ -1,6 +1,7 @@
 import {
   DetectionInputSchema,
   DetectionResultSchema,
+  EmotionSchema,
   LlmAnalysisSchema,
   SentimentSchema,
   IntentSchema,
@@ -148,7 +149,11 @@ function pick(schema, raw, fallbackFn, name, degraded, llmUsed) {
  */
 export async function runDetection(input) {
   const started = Date.now();
-  const { message, recentMessages, history, consent } = DetectionInputSchema.parse(input);
+  const { message, recentMessages, history, consent, clientEmotion: rawClientEmotion } =
+    DetectionInputSchema.parse(input);
+  // Emotion computed by the model running in the user's browser (validated; optional).
+  const parsedClient = rawClientEmotion ? EmotionSchema.safeParse(rawClientEmotion) : null;
+  const clientEmotion = parsedClient?.success ? parsedClient.data : null;
   const contextUsed = recentMessages.length > 0;
 
   // 1) Crisis rules ALWAYS run first in deterministic backend code.
@@ -167,7 +172,8 @@ export async function runDetection(input) {
     mode = 'crisis-shortcut';
     const modelEmotion = await predictEmotionWithModel(message);
     if (modelEmotion) emotionModel = 'himind-emotion-roberta (local)';
-    emotion = modelEmotion ?? emotionFallback(message);
+    else if (clientEmotion) emotionModel = 'himind-emotion-roberta (browser)';
+    emotion = modelEmotion ?? clientEmotion ?? emotionFallback(message);
     sentiment = sentimentFallback(message);
     intent = intentFallback(message);
     topicTrigger = topicTriggerFallback(message, recentMessages);
@@ -194,13 +200,15 @@ export async function runDetection(input) {
     const modelEmotion = await modelEmotionPromise;
     if (modelEmotion) {
       emotionModel = 'himind-emotion-roberta (local)';
+    } else if (clientEmotion) {
+      emotionModel = 'himind-emotion-roberta (browser)';
     } else if (isEmotionServiceConfigured()) {
       degraded.push('emotion_model');
     }
 
     const used = Boolean(llm);
     // Emotion detection is handled exclusively by our custom GoEmotions model (with deterministic fallback).
-    emotion = modelEmotion ?? emotionFallback(message);
+    emotion = modelEmotion ?? clientEmotion ?? emotionFallback(message);
     sentiment = pick(SentimentSchema, llm?.sentiment, () => sentimentFallback(message), 'sentiment', degraded, used);
     intent = pick(IntentSchema, llm?.intent, () => intentFallback(message), 'intent', degraded, used);
     topicTrigger = pick(
