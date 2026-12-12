@@ -32,3 +32,7 @@ Then set on the Render backend:
 - `EMOTION_SERVICE_TIMEOUT_MS` = `8000`
 
 `--max-instances 1` caps usage so it stays inside the free tier. The same `hf-space/` folder also works as a Hugging Face Docker Space.
+
+## No card? Free option: run the model from Colab
+
+Open `colab/himind_emotion_colab.ipynb` in Google Colab and run all cells. It starts the model API and prints a public `trycloudflare.com` URL. Set that as `EMOTION_SERVICE_URL` on the backend. Keep the notebook open; the URL changes each restart. Good for demos and presentations, not for permanent hosting.
