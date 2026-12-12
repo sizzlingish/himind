@@ -4,6 +4,7 @@ services:
   - type: web
     name: himind-backend
     runtime: node
+    plan: free
     rootDir: backend
     buildCommand: npm install
     startCommand: npm start
@@ -22,7 +23,9 @@ services:
       - key: CLIENT_URL
         sync: false   # your deployed frontend URL, e.g. https://himind-frontend.onrender.com
       - key: EMOTION_SERVICE_URL
-        sync: false   # optional: your Hugging Face Space URL; leave empty to use the built-in fallback
+        value: https://virtually-carnival-insertion-ships.trycloudflare.com   # Colab tunnel; changes on every Colab restart, update it in Render's dashboard
+      - key: EMOTION_SERVICE_TIMEOUT_MS
+        value: "8000"
 
   - type: web
     name: himind-frontend
